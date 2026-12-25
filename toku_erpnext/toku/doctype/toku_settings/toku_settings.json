@@ -1,0 +1,156 @@
+{
+ "actions": [],
+ "creation": "2026-12-25 00:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "data_exchange_section",
+  "data_exchange_notice",
+  "connection_section",
+  "enabled",
+  "api_key",
+  "column_break_connection",
+  "sync_interval",
+  "sync_from_date",
+  "accounting_section",
+  "company",
+  "expense_account",
+  "reimbursements_expense_account",
+  "status_section",
+  "last_sync_at",
+  "last_sync_status",
+  "last_synced_updated_at",
+  "last_sync_summary"
+ ],
+ "fields": [
+  {
+   "fieldname": "data_exchange_section",
+   "fieldtype": "Section Break",
+   "label": "What Is Exchanged With Toku"
+  },
+  {
+   "fieldname": "data_exchange_notice",
+   "fieldtype": "HTML",
+   "label": "Data Exchange Notice",
+   "options": "<div style=\"padding: 12px 14px; border: 1px solid var(--border-color, #e2e8f0); border-radius: 8px; background: var(--subtle-fg, #f8fafc); line-height: 1.55;\"><p style=\"margin: 0 0 8px 0;\"><strong>Read-only contractor invoice import from Toku into ERPNext</strong></p><ul style=\"margin: 0; padding-left: 18px;\"><li>Connects over HTTPS only to <code>https://api.toku.com/accounting/contractor-invoices</code> using your Toku organization API key (<code>invoices:read</code> scope).</li><li>Reads approved contractor invoices (invoice number, dates, currency, decimal amounts, line descriptions, contractor name, and email if present) and creates each invoice once as a <strong>Draft Purchase Invoice</strong> in ERPNext.</li><li><strong>Never submits, posts, or pays</strong> any bill in ERPNext.</li><li><strong>Never writes, edits, or deletes</strong> any data in Toku.</li><li>Your API key is stored encrypted in ERPNext's secret store and is never logged or shown again.</li><li>Off by default until you turn on <strong>Enable Toku Contractor Invoice Sync</strong> below.</li></ul></div>"
+  },
+  {
+   "fieldname": "connection_section",
+   "fieldtype": "Section Break",
+   "label": "Connection & Schedule"
+  },
+  {
+   "default": "0",
+   "description": "Off by default. Turn this on after reviewing what is exchanged with Toku and selecting your Company and Contractor Expense Account.",
+   "fieldname": "enabled",
+   "fieldtype": "Check",
+   "label": "Enable Toku Contractor Invoice Sync"
+  },
+  {
+   "description": "Create an organization API key in Toku (Settings > Developer > API keys) with only the Invoices: Read (invoices:read) permission.",
+   "fieldname": "api_key",
+   "fieldtype": "Password",
+   "label": "Toku API Key"
+  },
+  {
+   "fieldname": "column_break_connection",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "Hourly",
+   "description": "Hourly runs incremental syncs with a daily full re-read. Daily runs a daily full re-read.",
+   "fieldname": "sync_interval",
+   "fieldtype": "Select",
+   "label": "Sync Schedule",
+   "options": "Hourly\nDaily\nManual Only"
+  },
+  {
+   "description": "Optional. Only import contractor invoices dated on or after this date.",
+   "fieldname": "sync_from_date",
+   "fieldtype": "Date",
+   "label": "Import Invoices From Date"
+  },
+  {
+   "fieldname": "accounting_section",
+   "fieldtype": "Section Break",
+   "label": "ERPNext Accounting Mapping"
+  },
+  {
+   "fieldname": "company",
+   "fieldtype": "Link",
+   "label": "Company",
+   "mandatory_depends_on": "eval:doc.enabled",
+   "options": "Company"
+  },
+  {
+   "description": "Active, non-group Expense account used on imported contractor bill lines.",
+   "fieldname": "expense_account",
+   "fieldtype": "Link",
+   "label": "Contractor Expense Account",
+   "mandatory_depends_on": "eval:doc.enabled",
+   "options": "Account"
+  },
+  {
+   "description": "Optional. Reimbursement lines use this Expense account when set; otherwise they use Contractor Expense Account.",
+   "fieldname": "reimbursements_expense_account",
+   "fieldtype": "Link",
+   "label": "Reimbursements Expense Account",
+   "options": "Account"
+  },
+  {
+   "fieldname": "status_section",
+   "fieldtype": "Section Break",
+   "label": "Last Sync Status"
+  },
+  {
+   "fieldname": "last_sync_at",
+   "fieldtype": "Datetime",
+   "label": "Last Sync At",
+   "read_only": 1
+  },
+  {
+   "fieldname": "last_sync_status",
+   "fieldtype": "Data",
+   "label": "Last Sync Status",
+   "read_only": 1
+  },
+  {
+   "description": "Automatic incremental sync checkpoint in UTC. Cleared when Company or Import Invoices From Date changes.",
+   "fieldname": "last_synced_updated_at",
+   "fieldtype": "Data",
+   "label": "Last Synced Invoice Cursor (UTC)",
+   "read_only": 1
+  },
+  {
+   "fieldname": "last_sync_summary",
+   "fieldtype": "Small Text",
+   "label": "Last Sync Summary",
+   "read_only": 1
+  }
+ ],
+ "issingle": 1,
+ "links": [],
+ "modified": "2026-12-25 00:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Toku",
+ "name": "Toku Settings",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "read": 1,
+   "role": "System Manager",
+   "write": 1
+  },
+  {
+   "create": 1,
+   "read": 1,
+   "role": "Accounts Manager",
+   "write": 1
+  }
+ ],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 1
+}

@@ -1,0 +1,46 @@
+[project]
+name = "toku_erpnext"
+authors = [
+    { name = "Toku", email = "support@toku.com" }
+]
+description = "Import approved Toku contractor invoices into ERPNext as draft Purchase Invoices."
+requires-python = ">=3.10"
+readme = "README.md"
+license = { text = "MIT" }
+dynamic = ["version"]
+dependencies = [
+    "requests>=2.28,<3",
+]
+
+[project.urls]
+Homepage = "https://toku.com"
+Documentation = "https://help.toku.com"
+Repository = "https://github.com/TokuEng/toku-for-erpnext"
+Issues = "https://github.com/TokuEng/toku-for-erpnext/issues"
+
+[build-system]
+requires = ["flit_core >=3.4,<4"]
+build-backend = "flit_core.buildapi"
+
+[tool.flit.module]
+name = "toku_erpnext"
+
+[tool.bench.frappe-dependencies]
+frappe = ">=15.0.0,<17.0.0"
+erpnext = ">=15.0.0,<17.0.0"
+
+[tool.ruff]
+line-length = 110
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "B", "S"]
+ignore = ["S101"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["S105", "S106", "S108"]
+"toku_erpnext/tests/*" = ["S105", "S106"]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]

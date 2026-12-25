@@ -1,0 +1,107 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  lint-and-unit-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install lint and test tools
+        run: |
+          python -m pip install --upgrade pip
+          pip install requests pytest ruff semgrep
+
+      - name: Ruff lint
+        run: ruff check .
+
+      - name: Frappe Semgrep rules
+        run: |
+          git clone --depth 1 https://github.com/frappe/semgrep-rules.git /tmp/frappe-semgrep-rules
+          semgrep --error --config /tmp/frappe-semgrep-rules/rules toku_erpnext
+
+      - name: Unit tests
+        run: pytest -v tests
+
+  erpnext-integration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        erpnext_version: ["v15", "v16"]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Boot clean ERPNext ${{ matrix.erpnext_version }} and run integration tests
+        run: |
+          set -euo pipefail
+          docker network create erpnext-ci-net
+
+          docker run -d --name ci-mariadb --network erpnext-ci-net \
+            -e MARIADB_ROOT_PASSWORD=admin \
+            mariadb:11.4 \
+            --character-set-server=utf8mb4 \
+            --collation-server=utf8mb4_unicode_ci \
+            --skip-character-set-client-handshake \
+            --skip-innodb-read-only-compressed
+
+          docker run -d --name ci-redis --network erpnext-ci-net redis:7-alpine
+
+          for i in $(seq 1 60); do
+            if docker exec ci-mariadb mariadb-admin ping -h 127.0.0.1 -uroot -padmin --silent; then
+              break
+            fi
+            sleep 2
+          done
+
+          docker run --rm --network erpnext-ci-net \
+            -v "$PWD:/workspace/toku_erpnext:ro" \
+            frappe/erpnext:${{ matrix.erpnext_version }} \
+            bash -lc '
+              set -euo pipefail
+              cd /home/frappe/frappe-bench
+              cp -r /workspace/toku_erpnext apps/toku_erpnext
+              ./env/bin/pip install --no-deps -e apps/toku_erpnext
+              echo "" >> sites/apps.txt
+              echo "toku_erpnext" >> sites/apps.txt
+              sed -i "/^$/d" sites/apps.txt
+
+              bench set-config -g db_host ci-mariadb
+              bench set-config -g redis_cache redis://ci-redis:6379/0
+              bench set-config -g redis_queue redis://ci-redis:6379/1
+              bench set-config -g redis_socketio redis://ci-redis:6379/2
+
+              bench new-site test.localhost \
+                --mariadb-root-password admin \
+                --admin-password admin \
+                --db-host ci-mariadb \
+                --db-root-username root \
+                --no-mariadb-socket
+
+              bench --site test.localhost install-app erpnext
+              bench --site test.localhost install-app toku_erpnext
+              bench --site test.localhost set-config allow_tests true
+
+              SETUP_JSON=$(./env/bin/python -c "import json; print(json.dumps([dict(currency=\"USD\", country=\"United States\", timezone=\"America/New_York\", language=\"english\", company_name=\"Acme Test Corp\", company_abbr=\"ATC\", chart_of_accounts=\"Standard\", fy_start_date=\"2026-01-01\", fy_end_date=\"2026-12-31\", full_name=\"Admin User\", email=\"finance@example.com\", password=\"FinanceAdmin123!\")]))")
+              bench --site test.localhost execute frappe.desk.page.setup_wizard.setup_wizard.setup_complete --args "$SETUP_JSON"
+
+              bench --site test.localhost run-tests --app toku_erpnext 2>&1 | tee /tmp/toku-tests.log
+              grep -qE "^Ran [1-9][0-9]* tests" /tmp/toku-tests.log
+              grep -q "^OK$" /tmp/toku-tests.log
+              ! grep -q "^FAILED" /tmp/toku-tests.log
+            '
