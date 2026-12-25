@@ -28,7 +28,7 @@ CONTRACTOR_INVOICES_URL = f"{TOKU_API_BASE_URL}{CONTRACTOR_INVOICES_PATH}"
 DEFAULT_CONNECT_TIMEOUT = 10
 DEFAULT_READ_TIMEOUT = 30
 DEFAULT_PAGE_LIMIT = 100
-MAX_PAGES = 200
+MAX_PAGES = 2000
 MAX_RETRIES = 3
 MAX_RETRY_AFTER_SECONDS = 60
 
@@ -284,5 +284,5 @@ class TokuClient:
 
         raise TokuAPIError(
             f"Toku API returned more than {self._max_pages} pages in one sync; "
-            "run Sync Now again to continue from the saved checkpoint or set Import Invoices From Date."
+            "set Import Invoices From Date in Toku Settings to narrow the import range."
         )

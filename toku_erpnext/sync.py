@@ -909,7 +909,16 @@ def enqueue_sync(*, full_resync: bool = False) -> dict[str, Any]:
 
 def run_sync_job(*, full_resync: bool = False) -> dict[str, Any]:
     """Background worker entry point invoked by frappe.enqueue."""
-    return run_sync(trigger="scheduled", full_resync=full_resync)
+    result = run_sync(
+        trigger="scheduled",
+        full_resync=full_resync,
+        wait_for_lock_seconds=DAILY_LOCK_WAIT_SECONDS,
+    )
+    if result.get("status") == "Locked":
+        msg = str(result.get("summary") or "A Toku invoice sync is already running.")
+        _update_settings_status("Locked", msg)
+        _commit_sync_transaction()
+    return result
 
 
 def run_sync(
@@ -1214,9 +1223,33 @@ def _run_sync_as_service(
                         counts["duplicates"] += 1
                         continue
 
-                    # Tx 2: Create Supplier (if needed), draft Purchase Invoice, verify, fence, and commit.
+                    # Tx 2: Fresh snapshot after Tx 1 commit — recheck existing Purchase Invoice first,
+                    # then resolve Supplier, create draft Purchase Invoice, verify, fence, and commit.
                     frappe.db.savepoint(savepoint_name)
                     try:
+                        raced_pi = _lookup_existing_purchase_invoice(bill_no_candidates, invoice_id)
+                        if raced_pi:
+                            frappe.db.rollback(save_point=savepoint_name)
+                            _save_sync_log(
+                                company=str(raced_pi["company"]),
+                                toku_invoice_id=draft.invoice_id,
+                                invoice_number=draft.invoice_number,
+                                bill_no=str(raced_pi.get("bill_no") or draft.bill_no),
+                                status="Duplicate",
+                                purchase_invoice=str(raced_pi["name"]),
+                                supplier=raced_pi.get("supplier"),
+                                vendor_name=draft.vendor_name,
+                                invoice_date=draft.invoice_date,
+                                due_date=draft.due_date,
+                                currency=draft.currency,
+                                amount=format_decimal(draft.total, draft.places),
+                                reason=_format_existing_pi_reason(raced_pi),
+                                claim_token="",
+                            )
+                            _commit_sync_transaction()
+                            counts["duplicates"] += 1
+                            continue
+
                         supplier = _resolve_or_create_supplier(
                             company=company,
                             role_in_org_id=draft.role_in_org_id,
