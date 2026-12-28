@@ -328,8 +328,8 @@ def _resolve_or_create_supplier(
             )
             return supplier_name
 
-    # 3. Create a new Individual Supplier with a disambiguated name within 140 chars.
-    base_prefix = clean_vendor_name[:80].strip() or "Contractor"
+    # 3. Create a new Individual Supplier with a disambiguated name within Contact-safe 64 chars.
+    base_prefix = clean_vendor_name[:40].strip() or "Contractor"
     existing_rows = frappe.get_all(
         "Supplier",
         or_filters={

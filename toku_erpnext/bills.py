@@ -68,7 +68,9 @@ OWN_EXPENSE_ACCOUNT_TYPES: frozenset[str] = frozenset(
 ALLOWED_INVOICE_STATUSES: frozenset[str] = frozenset({"APPROVED", "COMPLETED"})
 
 ERPNEXT_BILL_NO_MAX_LEN = 140
-SUPPLIER_NAME_MAX_LEN = 140
+# ERPNext's Supplier.on_update creates a primary Contact named '<supplier_name>-<supplier_name>'
+# inside tabContact.name (VARCHAR(140)); capping at 64 keeps 2*64+1=129 <= 140 with room for '-N'.
+SUPPLIER_NAME_MAX_LEN = 64
 MEMO_MAX_LEN = 999
 ITEM_NAME_MAX_LEN = 140
 REMARKS_MAX_LEN = 200
@@ -208,8 +210,8 @@ def vendor_name_for(
     existing_names: Sequence[str],
     max_len: int = SUPPLIER_NAME_MAX_LEN,
 ) -> str:
-    """Choose a unique Supplier name within ERPNext's 140-character limit."""
-    base = _WHITESPACE_RE.sub(" ", (vendor_name or "")).strip()[:80] or "Contractor"
+    """Choose a unique Supplier name that also stays within ERPNext's Contact autoname limit."""
+    base = _WHITESPACE_RE.sub(" ", (vendor_name or "")).strip()[:max_len] or "Contractor"
     email = (contractor_email or "").strip()
     taken = {n.strip().lower() for n in existing_names if isinstance(n, str) and n.strip()}
 
@@ -218,9 +220,6 @@ def vendor_name_for(
         with_email = f"{base} ({email})"
         if len(with_email) <= max_len:
             candidates.append(with_email)
-        else:
-            # Keep full email visible if possible, otherwise truncate cleanly to max_len.
-            candidates.append(with_email[:max_len].strip())
 
     mark = mark_of(role_in_org_id)
     mark_limit = max(0, max_len - len(mark) - 1)

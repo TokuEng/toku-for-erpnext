@@ -307,19 +307,28 @@ class TestBuildBillDraft(unittest.TestCase):
         self.assertIsInstance(draft, SkippedBillDraft)
         self.assertIn("lines", draft.reason.lower())
 
-    def test_vendor_name_for_respects_140_char_cap_and_collisions(self) -> None:
+    def test_vendor_name_for_respects_contact_safe_cap_and_collisions(self) -> None:
         long_name = "A" * 160
         long_email = "contractor." + ("x" * 100) + "@example.com"
         chosen = vendor_name_for(long_name, long_email, "role-1234-5678-90ab-cdef12345678", [])
-        self.assertLessEqual(len(chosen), 140)
+        self.assertLessEqual(len(chosen), 64)
         taken = [chosen]
         chosen2 = vendor_name_for(long_name, long_email, "role-1234-5678-90ab-cdef12345678", taken)
-        self.assertLessEqual(len(chosen2), 140)
+        self.assertLessEqual(len(chosen2), 64)
         self.assertNotEqual(chosen.lower(), chosen2.lower())
+        self.assertNotIn("(", chosen2)
         taken.append(chosen2)
         chosen3 = vendor_name_for(long_name, long_email, "role-1234-5678-90ab-cdef12345678", taken)
-        self.assertLessEqual(len(chosen3), 140)
+        self.assertLessEqual(len(chosen3), 64)
         self.assertNotIn(chosen3.lower(), {t.lower() for t in taken})
+
+    def test_vendor_name_for_falls_back_to_mark_when_email_exceeds_cap(self) -> None:
+        name = "Jordan Rivera Consulting"
+        long_email = "jordan.rivera.consulting.uk@very-long-contractor-domain.example.com"
+        chosen = vendor_name_for(name, long_email, "11111111-aaaa-4bbb-8ccc-000000000001", [name])
+        self.assertLessEqual(len(chosen), 64)
+        self.assertIn("TK8CCC000000000001", chosen)
+        self.assertNotIn("(", chosen)
 
 
 if __name__ == "__main__":

@@ -45,6 +45,8 @@ Use only **one** invoice import path per ERPNext Company at a time (either this 
 6. Check **Enable Toku Contractor Invoice Sync**, save, and click **Sync Now** (or let the Hourly / Daily schedule run).
 7. Review imported draft bills in **Purchase Invoice** (filtered to Draft) and any skipped items in **Toku Invoice Sync Log**.
 
+For invoices in a currency other than your Company's default currency, enable that currency in ERPNext and either turn on **Allow Multi-Currency Invoices against Single Party Account** in **Accounts Settings** or assign a currency-matched Payable account to the Supplier.
+
 ## Development and testing
 
 Run pure-Python unit tests and lint:

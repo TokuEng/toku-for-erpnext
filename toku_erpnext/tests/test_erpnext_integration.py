@@ -808,6 +808,48 @@ class TestTokuERPNextIntegration(FrappeTestCase):
         self.assertEqual(sup1.email_id, "alex1@example.com")
         self.assertEqual(sup2.email_id, "alex2@example.com")
 
+    def test_same_name_contractors_with_long_emails_and_long_vendor_name(self) -> None:
+        self._enable_settings()
+
+        shared_name = "Jordan Rivera Advisory Services"
+        inv1 = self._make_invoice(
+            invoice_id="12345678-1234-4123-8123-123456789001",
+            invoice_number="INV-LONG-1",
+            vendor_name=shared_name,
+            role_id="11111111-aaaa-4bbb-8ccc-000000000001",
+            total="150.00",
+        )
+        inv1["contractorEmail"] = "jordan.first.contractor@long-domain-example-testing.example.com"
+
+        inv2 = self._make_invoice(
+            invoice_id="12345678-1234-4123-8123-123456789002",
+            invoice_number="INV-LONG-2",
+            vendor_name=shared_name,
+            role_id="22222222-aaaa-4bbb-8ccc-000000000002",
+            total="250.75",
+        )
+        inv2["contractorEmail"] = "jordan.second.contractor@long-domain-example-testing.example.com"
+
+        inv3 = self._make_invoice(
+            invoice_id="12345678-1234-4123-8123-123456789003",
+            invoice_number="INV-LONG-3",
+            vendor_name="International Distributed Contractor Engineering Consulting Holdings Limited LLC",
+            role_id="99999999-aaaa-4bbb-8ccc-dddddddddddd",
+            total="300.00",
+        )
+        inv3["contractorEmail"] = "billing@international-distributed-engineering.example.com"
+
+        res = run_sync(trigger="manual", client=_StubTokuClient([inv1, inv2, inv3]))
+        self.assertEqual(res["created"], 3)
+        self.assertEqual(res["failed"], 0)
+
+        pis = [frappe.get_doc("Purchase Invoice", name) for name in res["created_bills"]]
+        self.assertEqual(len({pi.supplier for pi in pis}), 3)
+        for pi in pis:
+            self.assertLessEqual(len(pi.supplier), 64)
+            sup = frappe.get_doc("Supplier", pi.supplier)
+            self.assertEqual(sup.supplier_type, "Individual")
+
     def test_gbp_invoice_disables_rounded_total_for_exact_payable_amount(self) -> None:
         frappe.db.set_value("Currency", "GBP", "enabled", 1)
         uk_co_name = "UK Rounding Test Ltd"
